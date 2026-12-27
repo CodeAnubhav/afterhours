@@ -1,9 +1,17 @@
 {
-  // AWS Amplify Gen 3. Keys are set with "aws amplifygen3 var set", never here.
+  // AWS Amplify Gen 3: website, database and sign-in. No secrets belong in this file.
   "name": "afterhours",
   "deploy": {
     "install": "true",
     "build": "node build.mjs",
     "output_directory": "dist"
+  },
+  "backend": {
+    "auth": {
+      "appName": "afterhours",
+      // People sign in with a code sent to their email. There are no passwords.
+      "emailAndPassword": { "enabled": false },
+      "plugins": { "emailOtp": { "enabled": true } }
+    }
   }
 }
