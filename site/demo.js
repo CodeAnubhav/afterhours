@@ -43,7 +43,6 @@ export function connect() {
     call: async (fn, a) => { await wait(60); return JSON.parse(JSON.stringify((await F[fn](a)) ?? null)); },
     upload: async (p, b) => { D.files[p] = URL.createObjectURL(b); },
     photo: async p => P[p] || D.files[p] || P.mine,
-    remove: async () => {},
     live: (id, onPoke, onTyping) => { poke = onPoke; typing = onTyping; return { joined: () => true, typing() {}, close() { poke = typing = () => {}; } }; },
     jump: { // the preview bar
       start: () => { D.on = false; D.me = D.m = null; D.live = false; return ''; },

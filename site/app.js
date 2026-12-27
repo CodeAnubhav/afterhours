@@ -5,7 +5,7 @@ const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('ah-' + k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('ah-' + k) : localStorage.setItem('ah-' + k, JSON.stringify(v)); } catch {} } };
 const joined = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' aur ' + a.at(-1);
-const real = C.SUPABASE_URL && C.SUPABASE_KEY;
+const real = C.BACKEND_URL && C.BACKEND_KEY;
 const contact = C.CONTACT_EMAIL ? `<a href="mailto:${esc(C.CONTACT_EMAIL)}">${esc(C.CONTACT_EMAIL)}</a>` : 'our team';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -123,7 +123,7 @@ ${me.status === 'approved' ? `<div class="sheet"><h2>Break chahiye?</h2><p>${me.
   rules: () => `<h1 class="bub big">House rules</h1><article class="sheet"><ul class="facts"><li>Be 18 or older, and be yourself. Fake photos or details mean you’re out.</li><li>Say honestly if you’re here for friends or open to dating.</li><li>No abuse, no sexual messages, no pressure. A no is a no, and so is silence.</li><li>Never ask anyone for money, and never send any.</li><li>Don’t share anyone’s chats or photos.</li></ul>
 <h2>When you meet</h2><ul class="facts"><li>Meet in a public place, and get there and home on your own.</li><li>Tell a friend who you’re meeting, where, and when you’ll be back.</li><li>Leave whenever you want. You don’t owe anyone a reason.</li></ul><p>We compare photos with selfies. We don’t check criminal records or ID, so please stay careful.</p><p><b>In danger? Call 112.</b> The women’s helpline is 181.</p><p>Report someone from the chat, or write to ${contact}.</p></article>${foot}`,
 
-  privacy: () => `<h1 class="bub big">Privacy</h1><article class="sheet"><p>What we keep, and who can see it.</p><ul class="facts"><li><b>Your match sees</b> your first name, age, area, what you’re here for, your own words, your song, the answers you share, and a tiny, heavily blurred copy of your photo. After you’ve both answered the first question, they see your photo clearly.</li><li><b>Your match never sees</b> your email, date of birth, selfie, or whether you chose “yahin tak”.</li><li><b>Our team sees</b> your profile, photo and email. We delete your selfie after checking it.</li><li><b>Chats</b> are stored so they work, and are not end-to-end encrypted. We read one only if it’s reported. A reported chat is copied and kept so we can act on it, even if an account is deleted.</li><li>We don’t sell your data or show ads.</li></ul><p>You can delete your account from the Account page. That removes your profile, photos and chats. To ask for a copy or a correction, write to ${contact}.</p><p>Your data is stored with Supabase, our database provider.</p></article>${foot}`,
+  privacy: () => `<h1 class="bub big">Privacy</h1><article class="sheet"><p>What we keep, and who can see it.</p><ul class="facts"><li><b>Your match sees</b> your first name, age, area, what you’re here for, your own words, your song, the answers you share, and a tiny, heavily blurred copy of your photo. After you’ve both answered the first question, they see your photo clearly.</li><li><b>Your match never sees</b> your email, date of birth, selfie, or whether you chose “yahin tak”.</li><li><b>Our team sees</b> your profile, photo and email. We delete your selfie after checking it.</li><li><b>Chats</b> are stored so they work, and are not end-to-end encrypted. We read one only if it’s reported. A reported chat is copied and kept so we can act on it, even if an account is deleted.</li><li>We don’t sell your data or show ads.</li></ul><p>You can delete your account from the Account page. That removes your profile, photos and chats. Your sign-in email stays until you ask us to remove it. For that, or for a copy or a correction, write to ${contact}.</p><p>Your data is stored with Amazon Web Services (AWS), our hosting and database provider.</p></article>${foot}`,
 
   report: () => `<h1 class="bub big">Report this person</h1><form class="sheet" data-form="report"><p>The chat ends now. They won’t be told who reported them, and they meet nobody new until we’ve looked. We’ll be able to read this chat.</p><fieldset><legend>What happened?</legend><div class="pills">${REASONS.map(r => `<button type="button" data-act="reason" data-v="${r}" aria-pressed="false">${r}</button>`).join('')}</div></fieldset><label class="field"><span class="lab">Anything else we should know? (optional)</span><textarea id="r-details" name="details" maxlength="1000"></textarea></label><p>If you’re in danger right now, call 112.</p><p class="err" role="alert"></p><div class="row"><button class="btn">Send report</button><a class="link" href="#home">Cancel</a></div></form>`,
 
@@ -163,7 +163,7 @@ async function answered(k, v) { answers[k] = v; store.set('answers', answers); e
 
 /* ---------- drawing ---------- */
 const PRIVATE = ['home', 'profile', 'account', 'report', 'admin'];
-const thumbs = () => { for (const i of document.querySelectorAll('[data-path]')) api.photo(i.dataset.path).then(u => i.src = u); };
+const thumbs = () => { for (const i of document.querySelectorAll('[data-path]')) api.photo(i.dataset.path).then(u => { if (u) i.src = u; }); };
 async function draw() {
   clearInterval(poll); line?.close(); line = null;
   let r = location.hash.slice(1) || (me ? 'home' : 'start');
@@ -288,11 +288,11 @@ const acts = {
   suggest() { const s = match.shared, t = $('#m-body'); t.value = `Milte hain? ${s.evenings[0] || 'Is weekend'}, ${s.places[0] || 'kisi acche café mein'}, shaam 6 baje?`; grow(); t.focus(); },
   async pause() { await api.call('set_paused', { p_paused: !me.paused }); await refresh(); await draw(); },
   async signout() { await api.signOut(); me = match = answers = editing = null; store.set('answers', null); await go('start'); },
-  async delete(b) { if (!sure(b, 'Tap again to delete everything')) return; await api.remove(['photo', 'blur', 'selfie'].map(k => `${me.id}/${k}.jpg`)); await api.call('delete_me'); store.set('draft', null); draft = {}; await acts.signout(); toast('Account deleted'); },
+  async delete(b) { if (!sure(b, 'Tap again to delete everything')) return; await api.call('delete_me'); store.set('draft', null); draft = {}; await acts.signout(); toast('Account deleted'); },
   async live(b) { if (!sure(b, admin.h.live ? 'Tap again to close' : 'Tap again to open to everyone')) return; await api.call('admin_set_live', { p_live: !admin.h.live }); await refresh(); await admin(); },
   async run() { const n = await api.call('admin_run'); await admin(); toast(`${n} new ${n === 1 ? 'match' : 'matches'} made`); },
   async emails() { const l = admin.h.people.filter(p => p.status === 'approved').map(p => p.email).join(', '); await navigator.clipboard.writeText(l); toast('Copied. Paste them in Bcc, not To.'); },
-  async approve(b) { const id = b.dataset.id; await api.call('admin_set_status', { p_user: id, p_status: 'approved', p_note: null }); await api.remove([`${id}/selfie.jpg`]); await admin(); },
+  async approve(b) { const id = b.dataset.id; await api.call('admin_set_status', { p_user: id, p_status: 'approved', p_note: null }); await admin(); },
   async retry(b) { const id = b.dataset.id; await api.call('admin_set_status', { p_user: id, p_status: 'waitlist', p_note: 'We couldn’t match your photo and selfie. Please add new ones.' }); await admin(); },
   async ban(b) { if (!sure(b, 'Tap again to ban')) return; await api.call('admin_set_status', { p_user: b.dataset.id, p_status: 'banned', p_note: null }); if (b.dataset.rep) await api.call('admin_close_report', { p_id: +b.dataset.rep }); await admin(); },
   async closereport(b) { await api.call('admin_close_report', { p_id: +b.dataset.id }); await admin(); },
