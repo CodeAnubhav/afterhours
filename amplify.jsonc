@@ -1,0 +1,9 @@
+{
+  // AWS Amplify Gen 3. Keys are set with "aws amplifygen3 var set", never here.
+  "name": "afterhours",
+  "deploy": {
+    "install": "true",
+    "build": "node build.mjs",
+    "output_directory": "dist"
+  }
+}
