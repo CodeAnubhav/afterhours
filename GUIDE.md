@@ -2,6 +2,13 @@
 
 The website, database, sign-in and photos all run on AWS Amplify (Gen 3, Mumbai region). Every push to `main` goes live by itself.
 
+## Google sign-in, once
+
+1. In [Google Cloud Console](https://console.cloud.google.com), make a project called afterhours. Under **Google Auth Platform**, set it up as **External** and publish it to **production**, or only test users can sign in.
+2. Create an OAuth client of type **Web application**. Add this redirect address exactly: `https://afterhours.backend.amplify.app/auth/callback/google`
+3. Put the client ID in `amplify.jsonc`. It isn't a secret.
+4. In Amplify, open **Environment variables** and add the client secret as `GOOGLE_CLIENT_SECRET`. Mark it as a **secret**, for **production**, with **backend** scope. Never put it in GitHub or in a chat.
+
 ## Make yourself admin
 
 1. Join the waitlist on the live site with your own email.
@@ -31,7 +38,10 @@ Do this on two real phones, with the link opened **inside Instagram**. Try Jio a
 
 ## Limits to know
 
-- **Sign-in codes:** Amplify's built-in sender allows 100 emails a day for your whole AWS account. Before a big Instagram push, add your own email service.
+- **Sign-in is Google only.** That gives you real, working emails and sends none, so there is no daily limit. People without a Google account can't join.
+- **Instagram's browser:** Google refuses to sign people in there, so the site shows them a button that opens Chrome or Safari.
+- **Bots:** Amplify's firewall blocks known bad visitors on every plan. The database only answers people signed in with a verified Google email, limits how often one person can upload, and doesn't count known bots as visits. AWS's stronger bot filter needs a paid plan.
+- **Requests:** the free plan allows 1,000,000 a month, and overages are off, so the site stops if it runs out. Check **Usage** in Amplify once a week.
 - **Free plan pauses:** a database nobody uses for 7 days is paused, and so is one that uses up its monthly allowance. Your data stays. Check usage under **Database**.
 - **Costs:** set a small budget alert in AWS Billing.
 
@@ -42,25 +52,32 @@ Do this on two real phones, with the link opened **inside Instagram**. Try Jio a
 | **Screens** | Everything people see | `site/app.js`, `site/styles.css` |
 | **Words** | Profile questions, replies, suggestions | `site/options.js` |
 | **Connector** | The only file that talks to the database | `site/backend.js` |
-| **Sign-in** | Emails a code, keeps people signed in | `amplify.jsonc` |
+| **Sign-in** | Google | `amplify.jsonc` |
+| **Admin** | Your dashboard | `site/admin.js` |
+| **Pickers, camera** | Dropdowns, dates, live selfie | `site/ui.js` |
+| **Traffic** | Visits and share links | `site/track.js` |
 | **Rules and data** | Who can see and do what, matching, photos, reports | `migrations/` |
 | **Build** | Fills in the database address and page security | `build.mjs` |
 
-**Chat:** a message is saved in the database first. While a chat is on screen, the other phone asks "anything new?" every 2 seconds, or every 6 when it goes quiet. Each time, the database checks that the person belongs in that match. Chats are not end-to-end encrypted.
+**Chat:** a message is saved in the database first. While a chat is on screen, the other phone asks "anything new?" every 2 seconds, slowing to every 30 when it goes quiet, to save the free plan's requests. Each time, the database checks that the person belongs in that match. Chats are not end-to-end encrypted.
 
 **Photos:** each person has a photo, a tiny blurred copy and a selfie, all kept in the database. Only the blurred copy opens until both have answered. The selfie opens only for its owner and admins, and is deleted on approval.
+
+**Selfie:** it can only be taken live in the app, showing a number of fingers the database picks. Check that number in **Photos** before you approve. A determined technical person could still fake a camera, so look carefully.
+
+**Traffic:** make a separate link for every post in **Admin, Traffic**. We store daily totals, and the link each person joined from.
 
 **8 pm:** Amplify has no timer, so the first person to open the app after 8 pm runs the matching for everyone. It runs once a day.
 
 **Matching:** people must fit on intention, who they want to meet, age, area and language. Each pair then gets a score: personality 35, lifestyle 25, places 20, music 20. People who have waited longer move up. Nobody is matched with the same person twice.
 
-**Deleting an account** removes the profile, photos and chats. The sign-in email stays until you delete it under **Authentication** in Amplify.
+**Deleting an account** removes the profile, photos and chats. The sign-in name and email stay until you delete them under **Authentication** in Amplify.
 
 ## Changing things
 
 - **Pictures:** replace files in `site/img` and keep the same names.
 - **Colours:** edit the first lines of `site/styles.css`.
-- **Contact email and Instagram link:** add `CONTACT_EMAIL` and `INSTAGRAM` under **Environment variables** for production, then redeploy.
+- **Contact:** the site points to @raahiclub. To show an email instead, add `CONTACT_EMAIL` under **Environment variables** for production, then redeploy.
 - **Database rules:** never edit a file in `migrations/` that has been deployed. Add a new file with a later date in its name.
 - **Undo a bad deploy:** open **Deployments** and use **Instant rollback**. This brings back the old website, not old data.
 

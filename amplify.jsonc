@@ -9,9 +9,14 @@
   "backend": {
     "auth": {
       "appName": "afterhours",
-      // People sign in with a code sent to their email. There are no passwords.
+      // Google is the only way in, so every account has a real, working email. No passwords, and no emails to send.
       "emailAndPassword": { "enabled": false },
-      "plugins": { "emailOtp": { "enabled": true } }
+      "socialProviders": {
+        "google": {
+          "clientId": "782990705016-4108uducdvlp15e7g8psfdtqpfm20nb8.apps.googleusercontent.com",
+          "clientSecret": "${env:GOOGLE_CLIENT_SECRET}"
+        }
+      }
     }
   }
 }

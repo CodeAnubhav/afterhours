@@ -10,3 +10,4 @@ One verified person, every night at 8 pm. Delhi and Gurgaon first.
 Every push to `main` goes live. Never commit keys or passwords.
 
 `site/vendor/amplify.js` is AWS's `@aws-amplifygen3/backend-client-js` 1.0.0 (Apache-2.0), bundled into one file.
+Icons are from Phosphor (MIT).
