@@ -283,7 +283,7 @@ const forms = {
   },
   async report(f) { if (!reporting.reason) throw new Error('Kya hua, woh chuno.'); await api.call('report', { p_match: reporting.id, p_reason: reporting.reason, p_details: f.details }); reporting = null; await refresh(); await go('home'); toast('Report mil gayi. Hum padhenge.'); },
 };
-const grow = () => { const t = $('#m-body'); if (t) { t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; } };
+const grow = () => { const t = $('#m-body'); if (t) { t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; t.style.overflowY = t.scrollHeight > 140 ? 'auto' : 'hidden'; } };
 const sure = (b, t) => { if (b.dataset.sure) return true; b.dataset.sure = 1; b.textContent = t; return false; };
 const only = b => { for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); };
 const acts = {
