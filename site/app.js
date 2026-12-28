@@ -3,6 +3,7 @@ import { ZONES, GENDERS, MEET, MEET_LABEL, INTENT, STEPS, REASONS, asks } from '
 import { svg, field, openPick, selfie } from './ui.js';
 import { source, count, link } from './track.js';
 import * as desk from './admin.js';
+window.afterhoursStarted = true;
 
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
