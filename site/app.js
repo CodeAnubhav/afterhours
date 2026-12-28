@@ -1,32 +1,41 @@
 import * as C from './config.js';
 import { ZONES, GENDERS, MEET, MEET_LABEL, INTENT, STEPS, REASONS, asks } from './options.js';
+import { svg, field, openPick, selfie } from './ui.js';
+import { source, count, link } from './track.js';
+import * as desk from './admin.js';
 
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('ah-' + k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('ah-' + k) : localStorage.setItem('ah-' + k, JSON.stringify(v)); } catch {} } };
 const joined = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' aur ' + a.at(-1);
 const real = C.BACKEND_URL && C.BACKEND_KEY;
-const contact = C.CONTACT_EMAIL ? `<a href="mailto:${esc(C.CONTACT_EMAIL)}">${esc(C.CONTACT_EMAIL)}</a>` : 'our team';
+const contact = C.CONTACT_EMAIL ? `<a href="mailto:${esc(C.CONTACT_EMAIL)}">${esc(C.CONTACT_EMAIL)}</a>` : '<a href="https://www.instagram.com/raahiclub/" target="_blank" rel="noopener">@raahiclub on Instagram</a>';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const src = source();
 let api, me = null, match = null, line = null, msgs = [], answers = null, picks = null, editing = null, fresh = false, writing = false, askAt = 0, poll, shown, reporting = null, draft = store.get('draft') || {};
 
 const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 4500); };
 const till = iso => new Date(iso).toLocaleDateString('en-IN', { weekday: 'long', timeZone: 'Asia/Kolkata' }) + ', raat 8 baje';
-const options = (o, v, ph) => `<option value="" disabled ${v ? '' : 'selected'}>${ph}</option>` + o.map(t => `<option ${t === v ? 'selected' : ''}>${esc(t)}</option>`).join('');
 const calendar = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Open+afterhours&details=Aaj+raat+ka+insaan+aa+gaya.&dates=20270101T200000/20270101T201500&ctz=Asia/Kolkata&recur=RRULE:FREQ%3DDAILY';
 
 /* ---------- pieces ---------- */
-const icon = { user: '<circle cx="10" cy="6.500" r="3.500"/><path d="M3 18c1-9 13-9 14 0"/>', back: '<path d="M12.500 4l-6 6 6 6"/>', send: '<path d="M10 16V4M4.500 9.500L10 4l5.500 5.500"/>' };
-const svg = k => `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon[k]}</svg>`;
 const bolo = (mood, alt = '') => `<img class="bolo" src="img/bolo-${mood}.webp" width="220" height="220" alt="${alt}">`;
 const bot = (t, c = '') => `<div class="bub ${c}">${t}</div>`, you = (t, c = '') => `<div class="bub you ${c}">${t}</div>`;
 const dots = '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>';
-const previewBar = () => api.demo ? `<div class="preview"><label for="jump">Sample preview</label><select id="jump"><option value="">Jump to</option><option value="start">Landing page</option><option value="waitlist">On the waitlist</option><option value="match">Tonight’s person</option><option value="chat">First chat</option><option value="week">After a week</option><option value="admin">Your admin page</option></select></div>` : '';
+const JUMPS = [['start', 'Landing page'], ['google', 'Sign in with Google'], ['insta', 'Opened inside Instagram'], ['join', 'Join form'], ['waitlist', 'On the waitlist'], ['selfie', 'Live selfie'], ['match', 'Tonight’s person'], ['chat', 'First chat'], ['week', 'Chat after a week'], ['admin', 'Your admin page']];
+const previewBar = () => api.demo ? `<div class="preview">${field({ id: 'jump', name: 'jump', label: 'Sample preview', o: JUMPS, ph: 'Jump to a screen', tone: 'small' })}</div>` : '';
 const top = r => { if (r === 'profile' || r === 'home' && match) return previewBar();
   return `${previewBar()}<div class="top"><a class="logo" href="#${me?.joined ? 'home' : 'start'}">afterhours</a><nav>${me?.is_admin && !api.demo ? '<a href="#admin">Admin</a>' : ''}${me?.joined ? `<a class="round" href="#account" aria-label="Your account">${svg('user')}</a>` : me ? '' : '<a href="#signin">Sign in</a>'}</nav></div>`; };
 const foot = `<footer class="mini"><a href="#rules">House rules</a><a href="#privacy">Privacy</a><span>18+, Delhi NCR</span></footer>`;
 const radios = (name, label, o, v) => `<fieldset><legend>${label}</legend><div class="pills">${o.map(([k, t]) => `<label><input type="radio" name="${name}" value="${k}" required ${v === k ? 'checked' : ''}>${t}</label>`).join('')}</div></fieldset>`;
+// Google refuses to sign people in inside Instagram's and Facebook's own browsers, so those people get a button to a real one.
+const ua = navigator.userAgent; let insta = /Instagram|FBAN|FBAV|FB_IAB|Snapchat|; wv\)/.test(ua);
+const outside = to => { const u = link(src.source, src.medium, src.campaign) + '&to=' + to.slice(1); return /Android/.test(ua) ? `intent://${u.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u)};end` : u.replace(/^https:/, 'x-safari-https:'); };
+const gate = (img, head, text, to) => `<div class="enter"><figure><img src="${img}" alt="" width="900" height="1100"></figure><div class="in"><h1 class="bub big pop">${head}</h1><section class="sheet pop p2">${insta
+  ? `<p>Instagram ke andar Google sign in nahi chalta. Ek tap mein ${/Android/.test(ua) ? 'Chrome' : 'Safari'} mein kholo, wahin se aage badhenge.</p><a class="btn wide" href="${esc(outside(to))}">${/Android/.test(ua) ? 'Chrome' : 'Safari'} mein kholo</a><button class="btn line wide" data-act="copyout">Link copy karo</button><p class="small">Button na chale toh upar ke menu se “Open in browser” chuno.</p>`
+  : `<p>${text}</p><button class="gbtn" data-act="google" data-to="${to}">${svg('google', 22)}Sign in with Google</button><p class="err" role="alert">${sorry}</p><p class="small">Hum Google se sirf tumhara naam aur email lete hain. Email match ko kabhi nahi dikhta.</p>`}</section></div></div>`;
+let sorry = '';
 const looking = { friends: 'sirf dosti', dating: 'dosti pehle, dating ke liye open' };
 const why = m => { const s = m.shared, w = []; if (s.places.length) w.push(`Dono ko ${joined(s.places.slice(0, 2))} pasand hai.`); if (s.music.length) w.push(`Dono ${joined(s.music.slice(0, 2))} sunte hain.`); if (!w.length && s.topics.length) w.push(`Dono ${joined(s.topics.slice(0, 2))} pe ghanton bol sakte hain.`); return w.length ? w.join(' ') : 'Alag log, same sawaal. Maza wahin aata hai.'; };
 const about = m => `${m.about ? `<p>“${esc(m.about)}”</p>` : ''}${m.song ? `<p><b>Repeat pe:</b> ${esc(m.song)}</p>` : ''}`;
@@ -46,26 +55,23 @@ const S = {
 <h2 class="bub you ask-l rise in">Aur agar vibe match ho gayi?</h2>${bot('Agle din raat 8 baje dono chunte ho. Dono ne “chalne do” bola toh chat rehti hai, aur naya koi nahi aata. Phir chai pe jao.', 'rise')}</section>
 <section class="band"><h2>Yahan “hii dear” nahi chalta.</h2><p>Jab tak tum jawab na do, koi tumhe message nahi kar sakta. Mood nahi hai toh ek tap mein chat khatam, aur woh insaan dobara kabhi nahi dikhega.</p></section>
 <footer class="end"><div class="endpic"><img src="img/run.webp" loading="lazy" alt="Do log haath pakad ke dhoop ki taraf daud rahe hain, movement se dhundhle"><div><p class="last">Ghar pahunch ke message karna.</p><a class="btn sun" href="#join">Waitlist join karo</a></div></div>
-<div class="endrow"><nav aria-label="Footer"><a href="#rules">House rules</a><a href="#privacy">Privacy</a><a href="#signin">Sign in</a>${C.INSTAGRAM ? `<a href="${esc(C.INSTAGRAM)}">Instagram</a>` : ''}</nav><div><p>Aaj kuch zyada hi bhaari lag raha hai? Tele-MANAS par baat karo. Free hai, din ho ya raat.</p><nav aria-label="Helplines"><a href="tel:14416">Tele-MANAS: 14416</a><a href="tel:112">Khatra ho toh: 112</a><a href="tel:181">Women’s helpline: 181</a></nav></div></div>
+<div class="endrow"><nav aria-label="Footer"><a href="#rules">House rules</a><a href="#privacy">Privacy</a><a href="#signin">Sign in</a></nav><div><p>Aaj kuch zyada hi bhaari lag raha hai? Tele-MANAS par baat karo. Free hai, din ho ya raat.</p><nav aria-label="Helplines"><a href="tel:14416">Tele-MANAS: 14416</a><a href="tel:112">Khatra ho toh: 112</a><a href="tel:181">Women’s helpline: 181</a></nav></div></div>
+<nav class="social" aria-label="Instagram"><a href="https://www.instagram.com/raahiclub/" target="_blank" rel="noopener">${svg('ig')}<span>raahiclub<small>Hamara Instagram</small></span></a><a href="https://www.instagram.com/framesbyrajj/" target="_blank" rel="noopener">${svg('ig')}<span>framesbyrajj<small>Banane wala</small></span></a></nav>
 <div class="word"><span aria-hidden="true">afterhours</span></div></footer>`,
 
 /* ---------- getting in ---------- */
-  join: () => { const d = draft, max = new Date(); max.setFullYear(max.getFullYear() - 18);
-    return `<h1 class="bub big pop">Hi. Tum kaun?</h1><form data-form="join" class="sheet pop p2">
-<label class="field"><span>First name</span><input type="text" id="j-name" name="name" autocomplete="given-name" minlength="2" maxlength="40" required value="${esc(d.name)}"></label>
-<label class="field"><span>Date of birth</span><input type="date" id="j-dob" name="dob" required max="${max.toLocaleDateString('en-CA')}" value="${esc(d.dob)}"></label>
-${radios('gender', 'Main hoon', Object.entries(GENDERS), d.gender)}${radios('meet', 'Milna hai', Object.entries(MEET_LABEL), d.meet)}${radios('intention', 'Chahiye', Object.entries(INTENT), d.intention)}
-<label class="field"><span>Kahan rehte ho</span><select id="j-zone" name="zone" required>${options(ZONES, d.zone, 'Area chuno')}</select></label>
-<label class="field"><span>Email</span><input type="email" id="j-email" name="email" autocomplete="email" required value="${esc(d.email)}"></label>
-<label class="check"><input type="checkbox" id="j-ok" required><span>I’m 18 or older, and I agree to the <a href="#rules">house rules</a> and <a href="#privacy">privacy note</a>.</span></label>
-<p class="err" role="alert"></p><button class="btn wide">Code bhejo</button></form>`; },
-  signin: () => `<h1 class="bub big pop">Wapas aa gaye. Accha laga.</h1><form class="sheet pop p2" data-form="signin"><label class="field"><span>Email</span><input type="email" id="s-email" name="email" autocomplete="email" required value="${esc(draft.email)}"></label><p class="err" role="alert"></p><button class="btn wide">Code bhejo</button></form>`,
-  code: () => `<h1 class="bub big pop">Email check karo</h1><form class="sheet pop p2" data-form="code"><p>${esc(draft.email)} par ek code bheja hai. Ek minute lag sakta hai, spam bhi dekh lena.${api.demo ? ' <b>This is the preview, so any numbers work.</b>' : ''}</p>
-<label class="field"><span>Code</span><input type="text" id="c-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{4,12}" required></label><p class="err" role="alert"></p><button class="btn wide">Andar chalo</button><button type="button" class="link" data-act="resend">Naya code bhejo</button></form>`,
+  join: () => { if (!me) return gate('img/hands.webp', 'Pehle bas ek tap.', 'Google se sign in karo, phir do minute mein apna profile banao. Isse sabka email asli rehta hai, aur bots bahar.', '#join'); const d = draft;
+    return `<div class="enter"><figure><img src="img/hands.webp" alt="" width="900" height="1100"></figure><div class="in"><h1 class="bub big pop">Hi. Tum kaun?</h1><form data-form="join" class="pop p2" novalidate>
+<fieldset class="sheet"><legend class="sr">Tum</legend><label class="field"><span>First name</span><input type="text" id="j-name" name="name" autocomplete="given-name" maxlength="40" value="${esc(d.name)}"></label>
+${field({ id: 'j-dob', name: 'dob', label: 'Date of birth', kind: 'date', value: d.dob || '', ph: 'Din, mahina, saal' })}${radios('gender', 'Main hoon', Object.entries(GENDERS), d.gender)}
+${field({ id: 'j-zone', name: 'zone', label: 'Kahan rehte ho', o: ZONES.map(z => [z, z]), value: d.zone || '', ph: 'Area chuno' })}</fieldset>
+<fieldset class="sheet"><legend class="sr">Kisse milna hai</legend>${radios('meet', 'Milna hai', Object.entries(MEET_LABEL), d.meet)}${radios('intention', 'Chahiye', Object.entries(INTENT), d.intention)}</fieldset>
+<fieldset class="sheet"><legend class="sr">Agree karo</legend><label class="check"><input type="checkbox" id="j-ok" name="ok"><span>I’m 18 or older, and I agree to the <a href="#rules">house rules</a> and <a href="#privacy">privacy note</a>.</span></label></fieldset>
+<p class="err" role="alert"></p><button class="btn wide">Waitlist join karo</button></form></div></div>`; },
+  signin: () => gate('img/run.webp', 'Wapas aa gaye. Accha laga.', 'Usi Google account se aao jisse join kiya tha.', '#home'),
 
   home() {
     const n = esc(me.name), remind = `<a class="link" href="${calendar}" target="_blank" rel="noopener">Google Calendar mein 8 baje ka reminder</a>`;
-    if (!me.joined) return `<h1 class="bub big">Bas ek cheez baaki hai</h1><div class="sheet"><p>Sign in ho gaya, par waitlist abhi join nahi hui.</p><a class="btn wide" href="#join">Waitlist join karo</a></div>`;
     if (me.status === 'banned') return `<h1 class="bub big">Your account is closed</h1><div class="sheet"><p>You broke the house rules, so you can’t use afterhours. If you think that’s a mistake, write to ${contact}.</p></div>`;
     if (match) return S.tonight();
     const ended = me.ended ? `<div class="sheet"><p>${esc(me.ended.name)} ke saath chat khatam ho gayi. Dobara match nahi hoga.</p><button class="link" data-act="report" data-id="${me.ended.id}">Report ${esc(me.ended.name)}</button></div>` : '';
@@ -91,9 +97,9 @@ ${m.my_answer ? `<div class="bub you pop p2">${esc(m.my_answer)}</div><div class
 
   chat() {
     const m = match, n = esc(m.name), going = m.state === 'going', week = going && Date.now() - new Date(m.starts_at) > 6 * 864e5;
-    return `<section class="chat"><header><img id="face" class="focus" alt="Photo of ${n}"><div><h1>${n}, ${m.age}</h1><p id="status">${going ? 'Dono ne chalne diya' : till(m.expires_at) + ' tak'}</p></div><a class="round" href="#account" aria-label="Your account">${svg('user')}</a></header>
+    return `<div class="glow" id="glow" aria-hidden="true"></div><section class="chat"><header><img id="face" class="focus" alt="Photo of ${n}"><div><h1>${n}, ${m.age}</h1><p id="status">${going ? 'Dono ne chalne diya' : till(m.expires_at) + ' tak'}</p></div><a class="round" href="#account" aria-label="Your account">${svg('user')}</a></header>
 <details class="more"><summary>${n} ke baare mein</summary><div><p>${esc(m.zone)}. ${esc(looking[m.intention])}.</p><p>${esc(why(m))}</p>${about(m)}${going ? '' : `<p>We never tell ${n} what you choose.</p>`}${leave(m)}</div></details>
-<div class="msgs" id="msgs" role="log" aria-label="Chat with ${n}"><p class="q">${esc(m.question)}</p>${bot(esc(m.their_answer))}${you(esc(m.my_answer))}</div><div id="typing" class="bub" hidden>${dots}</div>
+<div class="msgs" id="msgs" role="log" aria-label="Chat with ${n}"><img class="first focus" data-face alt="" width="260" height="320"><p class="q">${esc(m.question)}</p>${bot(esc(m.their_answer))}${you(esc(m.my_answer))}</div><div id="typing" class="bub" hidden>${dots}</div>
 <div class="dock">${week ? `<p class="note">Ek hafta ho gaya. Milna hai? Public jagah, apne aap aana jaana, aur ek dost ko bata dena.</p>` : ''}<form class="send" data-form="send"><textarea id="m-body" name="body" rows="1" maxlength="1000" required aria-label="Message to ${n}" placeholder="${n} ko likho"></textarea><button class="btn sun" aria-label="Send">${svg('send')}</button></form>
 <div class="quick">${week ? '<button data-act="suggest">Plan suggest karo</button>' : '<button data-act="hint">Kuch sujhao</button>'}${going ? '' : `<button data-act="keep" aria-pressed="${m.my_choice === 'keep'}">Chalne do</button><button data-act="move" aria-pressed="${m.my_choice === 'move'}">Yahin tak</button>`}</div>${going ? '' : '<p class="tiny">Dono “chalne do” chunoge, tabhi chat rahegi.</p>'}</div></section>`;
   },
@@ -112,8 +118,10 @@ ${m.my_answer ? `<div class="bub you pop p2">${esc(m.my_answer)}</div><div class
     if (s.o) { const o = Array.isArray(s.o) ? s.o.map(x => [x, x]) : Object.entries(s.o); picks = new Set(s.many ? answers[s.k] || [] : []);
       return `<div class="pills" role="group" aria-label="${esc(s.q)}">${o.map(([v, t]) => `<button type="button" data-act="pick" data-v="${esc(v)}" aria-pressed="${s.many ? picks.has(v) : answers[s.k] === v}">${esc(t)}</button>`).join('')}</div>`; }
     if (s.text) return s.long ? `<textarea id="p-text" name="text" maxlength="${s.text}" placeholder="${esc(s.ph)}" aria-label="${esc(s.q)}">${esc(answers[s.k])}</textarea>` : `<input type="text" id="p-text" name="text" maxlength="${s.text}" placeholder="${esc(s.ph)}" aria-label="${esc(s.q)}" value="${esc(answers[s.k])}">`;
-    if (s.k === 'age') return `<div class="ages"><input type="number" id="p-min" name="min" inputmode="numeric" aria-label="Youngest age" min="18" max="99" value="${answers.age_min ?? me.age_min}"><span>se</span><input type="number" id="p-max" name="max" inputmode="numeric" aria-label="Oldest age" min="18" max="99" value="${answers.age_max ?? me.age_max}"><span>saal</span></div>`;
-    return `${s.k === 'selfie' ? `<p class="note">${pose()} ungliyan dikhate hue. Yeh sirf team dekhegi.</p>` : ''}<label class="pic"><span id="pv-${s.k}">${s.k === 'photo' ? 'Photo chuno' : 'Selfie lo'}</span><input type="file" id="f-${s.k}" data-file="${s.k}" accept="image/*" ${s.k === 'selfie' ? 'capture="user"' : ''}></label>`;
+    if (s.k === 'age') { const lo = answers.age_min ?? me.age_min, hi = answers.age_max ?? me.age_max;
+      return `<div class="range" style="--a:${lo};--b:${Math.min(hi, 60)}"><output id="ageout">${lo} se ${hi} saal</output><div class="track"><input type="range" id="p-min" name="min" min="18" max="60" value="${lo}" aria-label="Sabse kam umar"><input type="range" id="p-max" name="max" min="18" max="60" value="${Math.min(hi, 60)}" aria-label="Sabse zyada umar"></div><p class="note" id="agehint" aria-live="polite">${ageHint(lo, hi)}</p></div>`; }
+    if (s.k === 'selfie') return `<p class="note">Camera khulega, aur hum batayenge kitni ungliyan dikhani hain. Gallery se nahi chalegi.</p><button type="button" class="pic live" data-act="selfie"><span id="pv-selfie">${svg('cam', 30)}Camera kholo</span></button>`;
+    return `<label class="pic"><span id="pv-photo">${svg('photo', 30)}Gallery se chuno</span><input type="file" id="f-photo" data-file="photo" accept="image/*"></label>`;
   },
 
   account: () => `<h1 class="bub big">${esc(me.name)}, ${me.age}</h1><div class="sheet"><p>${esc(me.zone)}. ${esc(looking[me.intention])}.</p><a class="btn wide" href="#profile">${me.status === 'waitlist' ? 'Profile poori karo' : 'Apne jawab badlo'}</a></div>
@@ -123,31 +131,22 @@ ${me.status === 'approved' ? `<div class="sheet"><h2>Break chahiye?</h2><p>${me.
   rules: () => `<h1 class="bub big">House rules</h1><article class="sheet"><ul class="facts"><li>Be 18 or older, and be yourself. Fake photos or details mean you’re out.</li><li>Say honestly if you’re here for friends or open to dating.</li><li>No abuse, no sexual messages, no pressure. A no is a no, and so is silence.</li><li>Never ask anyone for money, and never send any.</li><li>Don’t share anyone’s chats or photos.</li></ul>
 <h2>When you meet</h2><ul class="facts"><li>Meet in a public place, and get there and home on your own.</li><li>Tell a friend who you’re meeting, where, and when you’ll be back.</li><li>Leave whenever you want. You don’t owe anyone a reason.</li></ul><p>We compare photos with selfies. We don’t check criminal records or ID, so please stay careful.</p><p><b>In danger? Call 112.</b> The women’s helpline is 181.</p><p>Report someone from the chat, or write to ${contact}.</p></article>${foot}`,
 
-  privacy: () => `<h1 class="bub big">Privacy</h1><article class="sheet"><p>What we keep, and who can see it.</p><ul class="facts"><li><b>Your match sees</b> your first name, age, area, what you’re here for, your own words, your song, the answers you share, and a tiny, heavily blurred copy of your photo. After you’ve both answered the first question, they see your photo clearly.</li><li><b>Your match never sees</b> your email, date of birth, selfie, or whether you chose “yahin tak”.</li><li><b>Our team sees</b> your profile, photo and email. We delete your selfie after checking it.</li><li><b>Chats</b> are stored so they work, and are not end-to-end encrypted. We read one only if it’s reported. A reported chat is copied and kept so we can act on it, even if an account is deleted.</li><li>We don’t sell your data or show ads.</li></ul><p>You can delete your account from the Account page. That removes your profile, photos and chats. Your sign-in email stays until you ask us to remove it. For that, or for a copy or a correction, write to ${contact}.</p><p>Your data is stored with Amazon Web Services (AWS), our hosting and database provider.</p></article>${foot}`,
+  privacy: () => `<h1 class="bub big">Privacy</h1><article class="sheet"><p>What we keep, and who can see it.</p><ul class="facts"><li><b>Your match sees</b> your first name, age, area, what you’re here for, your own words, your song, the answers you share, and a tiny, heavily blurred copy of your photo. After you’ve both answered the first question, they see your photo clearly.</li><li><b>Your match never sees</b> your email, date of birth, selfie, or whether you chose “yahin tak”.</li><li><b>Our team sees</b> your profile, photo and email. The selfie is taken live with your camera, and we delete it after checking it.</li><li><b>Chats</b> are stored so they work, and are not end-to-end encrypted. We read one only if it’s reported. A reported chat is copied and kept so we can act on it, even if an account is deleted.</li><li><b>Visits:</b> we count how many people open the site and which link or app they came from, and we save that link with your profile if you join. We don’t use outside trackers.</li><li><b>Google sign-in:</b> Google gives us your name and email, nothing else.</li><li>We don’t sell your data or show ads.</li></ul><p>You can delete your account from the Account page. That removes your profile, photos and chats. Your sign-in name and email stay until you ask us to remove them. For that, or for a copy or a correction, write to ${contact}.</p><p>Your data is stored with Amazon Web Services (AWS), our hosting and database provider.</p></article>${foot}`,
 
   report: () => `<h1 class="bub big">Report this person</h1><form class="sheet" data-form="report"><p>The chat ends now. They won’t be told who reported them, and they meet nobody new until we’ve looked. We’ll be able to read this chat.</p><fieldset><legend>What happened?</legend><div class="pills">${REASONS.map(r => `<button type="button" data-act="reason" data-v="${r}" aria-pressed="false">${r}</button>`).join('')}</div></fieldset><label class="field"><span class="lab">Anything else we should know? (optional)</span><textarea id="r-details" name="details" maxlength="1000"></textarea></label><p>If you’re in danger right now, call 112.</p><p class="err" role="alert"></p><div class="row"><button class="btn">Send report</button><a class="link" href="#home">Cancel</a></div></form>`,
 
   admin: () => '<div class="sheet"><p>Loading</p></div>',
 };
-/* ---------- admin ---------- */
-async function admin() {
-  const h = await api.call('admin_home'); admin.h = h;
-  const n = g => h.people.filter(p => p.gender === g && p.status !== 'banned').length, total = h.people.filter(p => p.status !== 'banned').length;
-  const ready = h.people.filter(p => p.status === 'approved').length, review = h.people.filter(p => p.status === 'review');
-  const who = p => `<p><b>${esc(p.name)}, ${p.age}</b>, ${esc(GENDERS[p.gender])}, ${esc(p.zone)}<br><span class="small">${INTENT[p.intention]}. ${esc(p.email)}</span></p>`;
-  $('#body').innerHTML = `<div class="sheet"><h1>${h.live ? 'afterhours is open' : `${total} of 50 on the waitlist`}</h1>${api.demo ? '<p class="small">These are sample people.</p>' : ''}
-<div class="tally"><div><b>${n('woman')}</b>women</div><div><b>${n('man')}</b>men</div><div><b>${ready}</b>approved</div></div>
-${h.matches ? `<p>${h.matches} ${h.matches === 1 ? 'match' : 'matches'} made. Both people wrote back in ${h.both_wrote}. Both kept going in ${h.kept}.</p>` : ''}
-<p>${h.live ? 'New matches are made every day at 8 pm for approved people who opened the app in the last three days.' : 'When you open, the first matches are made at the next 8 pm. Email everyone first, because only people who have opened the app in the last three days get one.'}</p>
-<div class="row"><button class="btn" data-act="live">${h.live ? 'Close to the waitlist' : 'Open afterhours'}</button><button class="btn line" data-act="emails">Copy approved emails</button>${h.live ? '<button class="btn line" data-act="run">Make matches now</button>' : ''}</div></div>
-<div class="sheet"><h2>Reports to read (${h.reports.length})</h2>${h.reports.map(r => `<div class="person"><p><b>${esc(r.reported_name)}</b> reported by ${esc(r.reporter_name)}: ${esc(r.reason)}</p><p>${esc(r.details)}</p><div class="log">${r.chat.map(c => `<b>${esc(c.from)}:</b> ${esc(c.body)}`).join('<br>') || 'No messages.'}</div><div class="row">${r.reported ? `<button class="btn s" data-act="ban" data-id="${r.reported}" data-rep="${r.id}">Ban ${esc(r.reported_name)}</button>` : ''}<button class="btn s line" data-act="closereport" data-id="${r.id}">No action needed</button></div></div>`).join('') || '<p>Nothing to read.</p>'}</div>
-<div class="sheet"><h2>Photos to check (${review.length})</h2>${review.map(p => `<div class="person">${who(p)}<p>${esc(p.about)}</p><div class="pics"><img data-path="${p.id}/photo.jpg" alt="Photo of ${esc(p.name)}"><img data-path="${p.id}/selfie.jpg" alt="Selfie of ${esc(p.name)}"></div><p class="small">Same person in both, fingers held up, clearly an adult?</p><div class="row"><button class="btn s" data-act="approve" data-id="${p.id}">Approve</button><button class="btn s line" data-act="retry" data-id="${p.id}">Ask for new photos</button></div></div>`).join('') || '<p>No one is waiting.</p>'}</div>
-<div class="sheet"><h2>Everyone</h2>${h.people.map(p => `<div class="person">${who(p)}<div class="row"><span class="small">${{ waitlist: 'Profile not finished', review: 'Waiting for photo check', approved: 'Approved', banned: 'Banned' }[p.status]}</span>${p.status === 'approved' ? `<button class="link" data-act="ban" data-id="${p.id}">Ban</button>` : ''}</div></div>`).join('') || '<p>No one has joined yet.</p>'}</div>`;
-  thumbs();
+/* ---------- admin (screens are in admin.js) ---------- */
+const A = { tab: 'overview', f: 'all', q: '' };
+async function admin(load = true) {
+  if (load || !admin.h) admin.h = await api.call('admin_home');
+  if (shown !== 'admin') return;
+  $('#body').innerHTML = desk.page(admin.h, A, api.demo); thumbs();
 }
 
 /* ---------- the profile chat's memory ---------- */
-const pose = () => (draft.pose ||= 2 + Math.floor(Math.random() * 3), store.set('draft', draft), ['Do', 'Teen', 'Chaar'][draft.pose - 2]);
+const ageHint = (a, b) => b - a < 6 ? 'Range chhoti hai. Abhi log kam hain, toh thoda badhaoge toh koi milna aasaan hoga.' : 'Jitni khuli range, utne zyada log.';
 const steps = () => me.status === 'waitlist' ? STEPS : STEPS.filter(s => s.k !== 'photo' && s.k !== 'selfie');
 const done = s => s.many ? !!answers[s.k]?.length : s.text ? answers[s.k] != null : !!answers[s.k];
 const here = () => { const L = steps(); if (editing != null) return editing; const i = L.findIndex(s => !done(s)); return i < 0 ? L.length : i; };
@@ -163,10 +162,11 @@ async function answered(k, v) { answers[k] = v; store.set('answers', answers); e
 
 /* ---------- drawing ---------- */
 const PRIVATE = ['home', 'profile', 'account', 'report', 'admin'];
-const thumbs = () => { for (const i of document.querySelectorAll('[data-path]')) api.photo(i.dataset.path).then(u => { if (u) i.src = u; }); };
+const seen = {}; // photos already fetched, so the admin tabs don't ask again
+const thumbs = () => { for (const i of document.querySelectorAll('[data-path]')) { const p = i.dataset.path; (shown === 'admin' ? seen[p] ||= api.photo(p) : api.photo(p)).then(u => { if (u) i.src = u; }); } };
 async function draw() {
   clearInterval(poll); line?.close(); line = null;
-  let r = location.hash.slice(1) || (me ? 'home' : 'start');
+  let [r, tab] = (location.hash.slice(1) || (me ? 'home' : 'start')).split('/');
   if (!S[r] || ['tonight', 'chat', 'input'].includes(r)) r = me ? 'home' : 'start';
   if (PRIVATE.includes(r) && !me) r = 'signin';
   if (r === 'admin' && !me.is_admin || r === 'report' && !reporting) r = 'home';
@@ -174,12 +174,16 @@ async function draw() {
   if (r === 'profile' && ['review', 'banned'].includes(me.status)) r = 'home';
   if (r === 'home' && me.joined) { match = await api.call('tonight'); if (match?.id !== draw.id) { writing = false; askAt = 0; draw.id = match?.id; } }
   if (r === 'profile' && me.joined && !answers) loadAnswers();
+  if (r === 'signin' && me) r = 'home';
+  if (r === 'home' && !me.joined) r = 'join';
+  if (r === 'join') { count(api, me ? 'form' : 'start', src); if (me && !draft.name) draft.name = ((await api.who()).name || '').split(' ')[0].slice(0, 40); }
   const moved = r !== shown; shown = r; document.title = 'afterhours';
-  app.className = r === 'start' ? 'land' : 'narrow' + (r === 'home' && match && !writing && match.their_answer == null ? ' full' : '');
+  const talking = r === 'home' && match && (writing || match.their_answer != null);
+  app.className = r === 'start' ? 'land' : r === 'admin' ? 'admin' : ['join', 'signin'].includes(r) ? 'entry' : 'narrow' + (talking ? ' dusk' : '') + (r === 'home' && match && !writing && match.their_answer == null ? ' full' : '');
   app.innerHTML = top(r) + `<div id="body">${S[r]()}</div>`;
   if (moved) scrollTo(0, 0);
   if (r === 'start') reveal();
-  if (r === 'admin') await admin();
+  if (r === 'admin') { A.tab = desk.isTab(tab) ? tab : 'overview'; await admin(moved); }
   if (r === 'profile') { thumbs(); if (here() || editing != null) scrollTo({ top: document.body.scrollHeight, behavior: moved || calm ? 'auto' : 'smooth' }); }
   if (r === 'home' && match) await openMatch();
 }
@@ -192,12 +196,13 @@ function reveal() { // bubbles arrive as you scroll; without support everything 
 /* ---------- live chat ---------- */
 async function openMatch() {
   msgs = []; const id = match.id;
-  api.photo(match.photo || match.blur).then(u => { const f = $('#face'); if (f) f.src = u; });
-  line = api.live(id, () => sync(true).catch(() => {}), showTyping);
-  await sync(); let n = 0; // the safety net: often if the live line is down, rarely if it is up
-  poll = setInterval(() => { if (!document.hidden && (!line?.joined() || ++n % 5 === 0)) sync(true).catch(() => {}); }, 4000);
+  api.photo(match.photo || match.blur).then(u => { if (u) for (const f of document.querySelectorAll('#face, [data-face]')) f.src = u; });
+  if ($('#glow')) api.photo(match.blur).then(u => { const g = $('#glow'); if (g && u) g.style.backgroundImage = `url("${u}")`; });
+  line = api.live(id, changed => sync(changed).catch(() => {}), showTyping);
+  await sync(); // below: the safety net, only while the live line is down
+  poll = setInterval(() => { if (!document.hidden && !line?.joined()) sync(true).catch(() => {}); }, 15000);
 }
-function showTyping() { const t = $('#typing'); if (!t) return; t.hidden = false; stick(); clearTimeout(showTyping.t); showTyping.t = setTimeout(() => t.hidden = true, 3500); }
+function showTyping() { const t = $('#typing'); if (!t) return; t.hidden = false; stick(); clearTimeout(showTyping.t); showTyping.t = setTimeout(() => t.hidden = true, 5500); }
 const nearEnd = () => innerHeight + scrollY > document.body.scrollHeight - 260;
 const stick = force => { if (force || nearEnd()) scrollTo({ top: document.body.scrollHeight, behavior: calm ? 'auto' : 'smooth' }); };
 let busy = null, again = false;
@@ -226,7 +231,7 @@ async function work(check) {
   if (end) stick(true); if (document.hidden && got.some(m => !m.mine)) document.title = `(${got.filter(m => !m.mine).length}) ${match.name}`;
 }
 function bubble(text, mine, c = '') { const d = document.createElement('div'); d.className = `bub ${mine ? 'you' : ''} ${c}`; d.textContent = text; $('#msgs').append(d); return d; }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { document.title = 'afterhours'; if (shown === 'home' && match) sync(true).catch(() => {}); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { document.title = 'afterhours'; } });
 
 const refresh = async () => { me = await api.signedIn() ? await api.call('me') : null; };
 const go = async h => { if (location.hash === '#' + h) await draw(); else location.hash = h; };
@@ -240,18 +245,28 @@ async function shrink(file, size = 1000) {
   return new Promise(r => c.toBlob(r, 'image/jpeg', .84));
 }
 let picked = null;
+const preview = k => { const e = $('#pv-' + k); e.style.backgroundImage = `url("${URL.createObjectURL(picked)}")`; e.classList.add('has'); };
 
 /* ---------- what forms do ---------- */
-const joinNow = d => api.call('join_waitlist', { p_name: d.name, p_dob: d.dob, p_gender: d.gender, p_meet: MEET[d.meet], p_intention: d.intention, p_zone: d.zone });
+const joinNow = d => api.call('join_waitlist', { p_name: d.name, p_dob: d.dob, p_gender: d.gender, p_meet: MEET[d.meet], p_intention: d.intention, p_zone: d.zone, p_source: src.source, p_medium: src.medium, p_campaign: src.campaign });
+const bad = (id, t) => { const e = document.getElementById(id) || $(`[name=${id}]`); e?.focus({ preventScroll: true }); e?.closest('.field, fieldset')?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); throw Object.assign(new Error(t), { at: e }); };
+const old = dob => { const [y, m, d] = dob.split('-').map(Number), n = new Date(); return n.getFullYear() - y - (n.getMonth() + 1 < m || n.getMonth() + 1 === m && n.getDate() < d ? 1 : 0); };
 const forms = {
-  async join(f) { Object.assign(draft, f, { joining: true }); store.set('draft', draft); if (me) { await joinNow(draft); await refresh(); return go('home'); } await api.sendCode(f.email); await go('code'); },
-  async signin(f) { Object.assign(draft, f, { joining: false }); store.set('draft', draft); await api.sendCode(f.email); await go('code'); },
-  async code(f) { await api.verify(draft.email, f.code.replace(/\s/g, '')); if (draft.joining) await joinNow(draft); draft = { email: draft.email }; store.set('draft', draft); await refresh(); await go('home'); },
+  async join(f) {
+    const { ok, ...d } = f; d.name = d.name.trim(); Object.assign(draft, d); store.set('draft', draft);
+    if (d.name.length < 2) bad('j-name', 'Apna naam likho.');
+    if (!d.dob) bad('j-dob', 'Date of birth chuno.');
+    if (old(d.dob) < 18) bad('j-dob', 'afterhours sirf 18 ya usse upar walon ke liye hai.');
+    if (!d.gender) bad('gender', 'Batao tum kaun ho.'); if (!d.zone) bad('j-zone', 'Apna area chuno.');
+    if (!d.meet) bad('meet', 'Kisse milna hai, woh chuno.'); if (!d.intention) bad('intention', 'Dosti ya dating, ek chuno.');
+    if (!ok) bad('j-ok', 'House rules aur privacy note se agree karo.');
+    await joinNow(draft); draft = {}; store.set('draft', draft); await refresh(); await go('home');
+  },
   async step(f) {
     const s = steps()[here()];
     if (s.many) { if (!picks.size) throw new Error('Kam se kam ek chuno.'); return answered(s.k, [...picks]); }
     if (s.text) return answered(s.k, f.text.trim());
-    if (s.k === 'age') { if (!(+f.min >= 18 && +f.max <= 99 && +f.min <= +f.max)) throw new Error('Umar 18 ya usse zyada, aur chhoti pehle.'); Object.assign(answers, { age_min: +f.min, age_max: +f.max }); return answered('age', 1); }
+    if (s.k === 'age') { Object.assign(answers, { age_min: +f.min, age_max: +f.max }); return answered('age', 1); }
     if (!picked) throw new Error(s.k === 'photo' ? 'Pehle photo chuno.' : 'Pehle selfie lo.');
     await api.upload(`${me.id}/${s.k}.jpg`, await shrink(picked)); if (s.k === 'photo') await api.upload(`${me.id}/blur.jpg`, await shrink(picked, 16));
     picked = null; await answered(s.k, 1);
@@ -276,12 +291,19 @@ const acts = {
   async write() { writing = true; await draw(); scrollTo(0, 0); $('#a-body').focus({ preventScroll: true }); },
   async unwrite() { writing = false; await draw(); },
   hint() { const l = asks(match), t = $('#m-body'); t.value = l[askAt++ % l.length]; grow(); t.focus(); },
-  async invite() { if (api.demo) return toast('On the live site, this copies your link'); await navigator.clipboard.writeText(location.origin + location.pathname); toast('Link copy ho gaya'); },
+  async invite() { if (api.demo) return toast('On the live site, this copies your link'); await navigator.clipboard.writeText(link('friend', 'invite')); toast('Link copy ho gaya'); },
   async pick(b) { const s = steps()[here()], v = b.dataset.v; if (!s.many) { only(b); return answered(s.k, v); }
     picks.has(v) ? picks.delete(v) : picks.add(v); b.setAttribute('aria-pressed', picks.has(v)); $('#go').textContent = picks.size ? `Bhejo (${picks.size})` : 'Bhejo'; },
   async edit(b) { editing = +b.dataset.i; await draw(); },
   reason(b) { reporting.reason = b.dataset.v; only(b); },
-  async resend() { await api.sendCode(draft.email); toast('Naya code bhej diya'); },
+  openpick: b => openPick(b),
+  async google(b) { b.disabled = true; try { await api.google(b.dataset.to); await refresh(); await go(b.dataset.to.slice(1)); } catch (x) { b.disabled = false; sorry = ''; $('.err').textContent = x.message; } },
+  async copyout() { await navigator.clipboard.writeText(link(src.source, src.medium, src.campaign) + '&to=join'); toast('Link copy ho gaya. Browser mein paste karo.'); },
+  async selfie() { const b = await selfie(() => api.call('new_pose'), api.demo && 'img/sample-clear.webp'); if (!b) return; picked = b; preview('selfie'); $('#go').focus(); },
+  filter(b) { A.f = b.dataset.v; return admin(false); },
+  async person(b) { A.sel = b.dataset.id || null; if (A.sel && A.tab !== 'people') { A.f = 'all'; A.q = ''; return go('admin/people'); } const y = scrollY; await admin(false); scrollTo(0, y); if (A.sel) $('.detail [data-act=person]').focus({ preventScroll: true }); },
+  lsrc(b) { A.l.s = b.dataset.v; only(b); $('#lout').textContent = link(A.l.s, A.l.m, A.l.c); }, lspot(b) { A.l.m = b.dataset.v; only(b); $('#lout').textContent = link(A.l.s, A.l.m, A.l.c); },
+  async copylink() { await navigator.clipboard.writeText($('#lout').textContent); toast('Link copied'); },
   keep: () => choose('keep'), move: () => choose('move'),
   async end(b) { if (!sure(b, 'Pakka? Phir se tap karo')) return; await api.call('end_chat', { p_match: match.id }); await refresh(); await draw(); },
   report(b) { reporting = { id: b.dataset.id }; return go('report'); },
@@ -290,7 +312,11 @@ const acts = {
   async signout() { await api.signOut(); me = match = answers = editing = null; store.set('answers', null); await go('start'); },
   async delete(b) { if (!sure(b, 'Tap again to delete everything')) return; await api.call('delete_me'); store.set('draft', null); draft = {}; await acts.signout(); toast('Account deleted'); },
   async live(b) { if (!sure(b, admin.h.live ? 'Tap again to close' : 'Tap again to open to everyone')) return; await api.call('admin_set_live', { p_live: !admin.h.live }); await refresh(); await admin(); },
-  async run() { const n = await api.call('admin_run'); await admin(); toast(`${n} new ${n === 1 ? 'match' : 'matches'} made`); },
+  async run() {
+    const n = await api.call('admin_run'); admin.h = await api.call('admin_home'); const w = desk.waiting(admin.h);
+    A.ran = n ? `${n} new ${n === 1 ? 'match' : 'matches'} made.` : w.length ? `No new matches. ${esc(w[0].name)}: ${esc(desk.whyNone(admin.h, w[0]))}. The full list is below.` : 'No new matches. Everyone approved already has someone.';
+    await admin(false); A.ran = '';
+  },
   async emails() { const l = admin.h.people.filter(p => p.status === 'approved').map(p => p.email).join(', '); await navigator.clipboard.writeText(l); toast('Copied. Paste them in Bcc, not To.'); },
   async approve(b) { const id = b.dataset.id; await api.call('admin_set_status', { p_user: id, p_status: 'approved', p_note: null }); await admin(); },
   async retry(b) { const id = b.dataset.id; await api.call('admin_set_status', { p_user: id, p_status: 'waitlist', p_note: 'We couldn’t match your photo and selfie. Please add new ones.' }); await admin(); },
@@ -301,22 +327,25 @@ async function choose(c) { await api.call('decide', { p_match: match.id, p_choic
 
 app.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, b = f.querySelector('button.btn:not([type=button])') || {}, err = f.querySelector('.err'); if (b.disabled) return;
-  if (f.dataset.form !== 'send') b.disabled = true; if (err) err.textContent = '';
-  try { await forms[f.dataset.form](Object.fromEntries(new FormData(f)), f); } catch (x) { err ? err.textContent = x.message : toast(x.message); } finally { b.disabled = false; }
+  if (f.dataset.form !== 'send') b.disabled = true; if (err) err.textContent = ''; f.querySelectorAll('.why').forEach(e => e.remove());
+  try { await forms[f.dataset.form](Object.fromEntries(new FormData(f)), f); } catch (x) { f.querySelectorAll('.why').forEach(e => e.remove()); if (x.at && x.at.closest('.field, fieldset, .check')) { const w = document.createElement('p'); w.className = 'why err'; w.textContent = x.message; w.setAttribute('role', 'alert'); const h = x.at.closest('.field') || x.at.closest('.check') || x.at.closest('fieldset'); h.classList.contains('check') ? h.after(w) : h.append(w); } else err ? err.textContent = x.message : toast(x.message); } finally { b.disabled = false; }
 });
 app.addEventListener('click', async e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; try { await acts[b.dataset.act](b); } catch (x) { toast(x.message); } });
 let told = 0;
 app.addEventListener('input', e => {
-  const t = e.target; if (t.closest('[data-form=join]') && t.name) { draft[t.name] = t.value; store.set('draft', draft); }
-  if (t.id === 'm-body') { grow(); if (Date.now() - told > 2000 && t.value) { told = Date.now(); line?.typing(); } }
+  const t = e.target; if (t.closest('[data-form=join]') && t.name && t.name !== 'ok') { draft[t.name] = t.value; store.set('draft', draft); }
+  if (t.id === 'p-min' || t.id === 'p-max') { const a = $('#p-min'), b = $('#p-max'); if (+a.value > +b.value) t === a ? a.value = b.value : b.value = a.value; const w = t.closest('.range'); w.style.setProperty('--a', a.value); w.style.setProperty('--b', b.value); $('#ageout').textContent = `${a.value} se ${b.value} saal`; $('#agehint').textContent = ageHint(+a.value, +b.value); }
+  if (t.id === 'find') { A.q = t.value; const at = t.selectionStart; admin(false).then(() => { const f = $('#find'); f?.focus(); f?.setSelectionRange(at, at); }); }
+  if (t.id === 'lcamp') { A.l.c = t.value; $('#lout').textContent = link(A.l.s, A.l.m, A.l.c); }
+  if (t.id === 'm-body') { grow(); if (Date.now() - told > 4000 && t.value) { told = Date.now(); line?.typing(); } }
 });
 app.addEventListener('keydown', e => { if (e.target.id === 'm-body' && e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer:fine)').matches) { e.preventDefault(); e.target.form.requestSubmit(); } });
 app.addEventListener('change', async e => {
   const t = e.target;
-  if (t.id === 'jump' && t.value) { answers = editing = null; store.set('answers', null); writing = false; const h = api.jump[t.value](); await refresh(); return go(h || 'start'); }
-  if (t.dataset.file && t.files[0]) { picked = t.files[0]; const e = $('#pv-' + t.dataset.file); e.style.backgroundImage = `url("${URL.createObjectURL(picked)}")`; e.classList.add('has'); }
+  if (t.name === 'jump' && t.value) { answers = editing = null; store.set('answers', null); writing = false; insta = t.value === 'insta'; const h = api.jump[t.value](); await refresh(); return go(h || 'start'); }
+  if (t.dataset.file && t.files[0]) { picked = t.files[0]; preview(t.dataset.file); }
 });
 addEventListener('hashchange', () => { editing = null; picked = null; return draw().catch(x => toast(x.message)); });
 
-try { api = await (await import(real ? './backend.js' : './demo.js')).connect(); await refresh(); await draw(); }
+try { api = await (await import(real ? './backend.js' : './demo.js')).connect(); if (api.failed()) sorry = 'Google sign in poora nahi hua. Dobara try karo.'; await refresh(); await draw(); count(api, 'visit', src); }
 catch (x) { app.innerHTML = '<div class="sheet"><h1>afterhours didn’t load</h1><p>Check your connection, then reload the page.</p></div>'; console.error(x); }
