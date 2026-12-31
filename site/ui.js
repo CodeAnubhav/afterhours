@@ -67,7 +67,7 @@ export async function selfie(newPose, sample) {
     d.addEventListener('cancel', e => { e.preventDefault(); close(null); });
     const live = async () => {
       blob = null;
-      d.innerHTML = `<div class="cam"><button type="button" class="round" data-c="x" aria-label="Camera band karo">${svg('x')}</button><video autoplay playsinline muted></video><div class="oval"></div><div class="camlow"><p class="bub">${FINGERS[n]} dikhao, chehre ke paas.</p><button type="button" class="shutter" data-c="shoot" aria-label="Selfie lo" disabled></button></div></div>`;
+      d.innerHTML = `<div class="cam"><button type="button" class="round" data-c="x" aria-label="Camera band karo">${svg('x')}</button><video autoplay playsinline muted></video><div class="oval"><span class="stamp" aria-hidden="true">${new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}</span></div><div class="camlow"><p class="bub">${FINGERS[n]} dikhao, chehre ke paas.</p><button type="button" class="shutter" data-c="shoot" aria-label="Selfie lo" disabled></button></div></div>`;
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw 0;
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });

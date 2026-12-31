@@ -9,19 +9,19 @@ export function connect() {
   const st = ['review', 'approved', 'approved', 'approved', 'waitlist', 'approved', 'approved', 'review', 'approved', 'waitlist', 'approved', 'banned'];
   D.people = names.map(([name, gender, age, min = 20, max = 30], i) => ({ id: 's' + i, name, gender, age, meet: [gender === 'man' ? 'woman' : 'man'], zone: ['Gurgaon', 'South Delhi', 'Noida', 'Gurgaon'][i % 4], intention: i === 6 ? 'friends' : 'dating', status: st[i], email: name.toLowerCase() + '@example.com', age_min: min, age_max: max, paused: false, pose: 1 + i % 4,
     source: FROM[i % 5][0], medium: FROM[i % 5][1], campaign: FROM[i % 5][2], joined: back(i * 1.6, 3), approved: back(i), seen: back(i === 8 ? 5 : 0, i * 2.4),
-    answers: st[i] === 'waitlist' ? {} : { places: ['Cyber Hub', 'Sunder Nursery'], music: ['Indie', 'Purane gaane'], pace: i % 2 ? 'planner' : 'spontaneous', talk: 'listener', topics: ['Films aur shows', 'Khaana'], evenings: ['Thursday', 'Saturday'], zones: i === 10 ? ['Noida'] : ['Gurgaon', 'South Delhi'], languages: ['Hindi', 'English'], food: 'egg', drink: 'sometimes', about: 'Late reply karti hai, par jab karti hai toh poora essay.'.replace(/karti/g, gender === 'man' ? 'karta' : 'karti') } }));
+    answers: st[i] === 'waitlist' ? {} : { places: ['Cyber Hub', 'Sunder Nursery'], music: ['Indie', 'Purane gaane'], pace: i % 2 ? 'planner' : 'spontaneous', talk: 'listener', topics: ['Films aur shows', 'Khaana'], evenings: ['Thursday', 'Saturday'], zones: i === 10 ? ['Noida'] : ['Gurgaon', 'South Delhi'], languages: ['Hindi', 'English'], phase: ['new_city', 'far', 'new_job', 'people'][i % 4], want: i % 2 ? ['Hasaye', 'Ghoomne chale'] : ['Gehri baatein kare', 'Dhyan se sune'], sunday: ['Lambi walk', 'Film'], about: 'Late reply karti hai, par jab karti hai toh poora essay.'.replace(/karti/g, gender === 'man' ? 'karta' : 'karti') } }));
   D.pairs = [{ a: 's1', b: 's2', state: 'open', at: back(0, 2), answered: true }, { a: 's3', b: 's8', state: 'closed', at: back(3), answered: true }];
   D.traffic = []; for (let i = 0; i < 14; i++) FROM.forEach(([source, medium, campaign], k) => { const day = new Date(Date.now() - i * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }), n = Math.round([31, 12, 9, 5, 7][k] * (1 + Math.sin(i * 1.7 + k)) / (1 + i / 9)); if (n) D.traffic.push({ day, source, medium, campaign, step: 'visit', n }, { day, source, medium, campaign, step: 'start', n: Math.round(n * [.3, .4, .5, .7, .2][k]) }, { day, source, medium, campaign, step: 'form', n: Math.round(n * [.3, .4, .5, .7, .2][k] * .7) }); });
   D.reports = [{ id: 1, reported: 's9', reporter_name: 'Sana', reported_name: 'Vikram', reason: 'Paise maange', details: 'Doosre din hi UPI number bhej diya.', created_at: back(0, 6), chat: [{ from: 'Vikram', body: 'Yaar ek help chahiye thi' }, { from: 'Sana', body: 'Haan bolo?' }, { from: 'Vikram', body: '2000 bhej do, kal wapas kar dunga' }] }];
   const eight = () => { const d = new Date(); d.setHours(20, 0, 0, 0); while (d - Date.now() < 432e5) d.setDate(d.getDate() + 1); return d.toISOString(); };
   const both = m => { const has = (k, d) => { const mine = D.me.answers[k] || []; const s = d.filter(x => mine.includes(x)); return mine.length ? s : d.slice(0, 2); };
-    return { places: has('places', ['Majnu ka Tilla', 'Sunder Nursery', 'Humayunpur']), music: has('music', ['Indie', 'Purane gaane']), topics: has('topics', ['Films aur shows', 'Khaana']), evenings: has('evenings', ['Thursday', 'Saturday']) }; };
+    return { places: has('places', ['Majnu ka Tilla', 'Sunder Nursery', 'Humayunpur']), music: has('music', ['Indie', 'Purane gaane']), topics: has('topics', ['Films aur shows', 'Khaana']), evenings: has('evenings', ['Thursday', 'Saturday']), phase: D.me.answers.phase === 'new_city' ? 'new_city' : null }; };
   const replies = ['Haha okay, yeh expect nahi kiya tha.', 'Ruko, poori story sunao.', 'Same. Mujhe laga sirf mere saath hota hai.', 'Thursday ko time pe nikalna hai. MKT chalein?'];
   const F = {
     me: () => ({ id: 'me', joined: !!D.me, live: D.live, is_admin: true, ...D.me, ended: D.ended }),
     join_waitlist: a => { const b = new Date(a.p_dob), n = new Date(); const age = n.getFullYear() - b.getFullYear() - (n < new Date(n.getFullYear(), b.getMonth(), b.getDate()));
       if (age < 18) throw new Error('afterhours is only for people who are 18 or older.');
-      D.me = { name: a.p_name, age, gender: a.p_gender, meet: a.p_meet, intention: a.p_intention, zone: a.p_zone, age_min: 18, age_max: 35, answers: {}, status: 'waitlist', note: null, paused: false }; },
+      D.me = { name: a.p_name, age, gender: a.p_gender, meet: a.p_meet, intention: a.p_intention, zone: a.p_zone, age_min: Math.max(18, age - 5), age_max: Math.min(60, age + 5), answers: {}, status: 'waitlist', note: null, paused: false }; },
     new_pose: () => D.pose = D.pose % 5 + 1, track: () => null,
     save_answers: a => { Object.assign(D.me, { answers: a.p_answers, age_min: a.p_age_min, age_max: a.p_age_max }); },
     submit_profile: () => { if (!D.files['me/photo.jpg'] || !D.files['me/selfie.jpg']) throw new Error('Add both your photo and your selfie.'); D.me.status = 'review'; },
@@ -43,20 +43,21 @@ export function connect() {
   };
   const arrive = () => { D.live = true; D.me.status = 'approved'; D.msgs = []; D.ended = null;
     D.m = { id: 'demo', state: 'open', question: 'Is hafte ki sabse chhoti si acchi cheez kya thi?', starts_at: new Date().toISOString(), expires_at: eight(), name: 'Meher', age: 24, zone: 'South Delhi', about: 'Kaam ke liye do saal pehle aayi, CP mein aaj bhi kho jaati hoon. Voice notes mein acchi, small talk mein zero.', song: 'Kho Gaye Hum Kahan', pace: 'spontaneous', talk: 'listener', my_answer: null, their_answer: null, photo: null, blur: 'sample-blur', my_choice: null }; };
-  const someone = () => { D.on = true; if (!D.me) F.join_waitlist({ p_name: 'Rohan', p_dob: '2001-05-14', p_gender: 'man', p_meet: ['woman'], p_intention: 'dating', p_zone: 'Gurgaon' }); };
+  const someone = () => { D.on = true; if (!D.me) F.join_waitlist({ p_name: 'Rohan', p_dob: '2001-05-14', p_gender: 'man', p_meet: ['woman'], p_intention: 'dating', p_zone: 'Gurgaon' }); if (!D.me.answers.places) D.me.answers = { phase: 'new_city', want: ['Hasaye', 'Khaane ka saathi'], places: ['Sunder Nursery', 'Cyber Hub', 'Humayunpur'], music: ['Indie', 'Purane gaane'], song: 'Kho Gaye Hum Kahan', pace: 'spontaneous', talk: 'listener', sunday: ['Lambi walk', 'Cooking'], topics: ['Films aur shows', 'Khaana'], evenings: ['Thursday', 'Saturday'], zones: ['Gurgaon', 'South Delhi'], languages: ['Hindi', 'English'], about: 'Bahut late reply karta hai, par aata zaroor hai.' }; };
   const api = {
     demo: true,
     signedIn: async () => D.on,
     who: async () => ({ name: 'Rohan Mehta' }), google: async () => { D.on = true; }, failed: () => false, signOut: async () => { D.on = false; },
     call: async (fn, a) => { await wait(60); return JSON.parse(JSON.stringify((await F[fn](a)) ?? null)); },
     upload: async (p, b) => { D.files[p] = URL.createObjectURL(b); },
-    photo: async p => P[p] || D.files[p] || P.mine,
+    forget() {}, photo: async p => P[p] || D.files[p] || (p === 'me/photo.jpg' ? 'img/sample-me.webp' : P.mine),
     live: (id, onPoke, onTyping) => { poke = onPoke; typing = onTyping; return { joined: () => true, typing() {}, close() { poke = typing = () => {}; } }; },
     jump: { // the preview bar
       start: () => { D.on = false; D.me = D.m = null; D.live = false; return ''; },
       google: () => { api.jump.start(); return 'join'; }, insta: () => { api.jump.start(); return 'join'; },
       join: () => { api.jump.start(); D.on = true; return 'join'; },
-      selfie: () => { api.jump.waitlist(); Object.assign(D.me, { age_min: 22, age_max: 29, answers: { places: ['Sunder Nursery'], music: ['Indie'], song: '', pace: 'planner', talk: 'listener', sunday: ['Lambi walk'], topics: ['Khaana'], evenings: ['Thursday'], zones: ['Gurgaon'], languages: ['Hindi'], food: 'veg', drink: 'no', about: '', age: 1, photo: 1 } }); D.files['me/photo.jpg'] = P.mine; return 'profile'; },
+      questions: () => { api.jump.waitlist(); D.me.answers = {}; return 'profile'; },
+      selfie: () => { api.jump.waitlist(); Object.assign(D.me, { age_min: 22, age_max: 29, answers: { places: ['Sunder Nursery'], music: ['Indie'], song: '', pace: 'planner', talk: 'listener', sunday: ['Lambi walk'], topics: ['Khaana'], evenings: ['Thursday'], zones: ['Gurgaon'], languages: ['Hindi'], about: '', phase: 'new_city', want: ['Hasaye'], photo: 1 } }); D.files['me/photo.jpg'] = P.mine; return 'profile'; },
       waitlist: () => { someone(); D.live = false; D.me.status = 'waitlist'; D.m = null; return 'home'; },
       match: () => { someone(); arrive(); return 'home'; },
       chat: () => { const h = api.jump.week(); D.m.state = 'open'; D.m.starts_at = new Date().toISOString(); return h; },

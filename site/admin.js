@@ -1,5 +1,5 @@
 // The team's dashboard: tabs on a phone, side menu and full table on a laptop.
-import { GENDERS, INTENT, STEPS } from './options.js';
+import { GENDERS, INTENT, FIELDS, label } from './options.js';
 import { svg } from './ui.js';
 import { PLACES, SPOTS, link } from './track.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -17,7 +17,7 @@ const blocked = (h, p) => p.status !== 'approved' ? 'not approved yet' : p.pause
 const clash = (h, x, y) => h.pairs.some(m => m.a === x.id && m.b === y.id || m.a === y.id && m.b === x.id) ? 'already met'
   : !(x.meet.includes(y.gender) && y.meet.includes(x.gender)) ? 'who they want to meet' : x.intention !== y.intention ? 'one wants only friends, the other is open to dating'
   : y.age < x.age_min || y.age > x.age_max ? `age:${x.name} wants ${x.age_min} to ${x.age_max}, ${y.name} is ${y.age}` : x.age < y.age_min || x.age > y.age_max ? `age:${y.name} wants ${y.age_min} to ${y.age_max}, ${x.name} is ${x.age}`
-  : !share(x, y, 'zones') ? 'no area in common' : !share(x, y, 'languages') ? 'no language in common' : '';
+  : !share(x, y, 'languages') ? 'no language in common' : '';
 export function whyNone(h, p) {
   const b = blocked(h, p); if (b) return b[0].toUpperCase() + b.slice(1);
   const pool = h.people.filter(q => q.id !== p.id && !blocked(h, q) && !open(h, q));
@@ -31,7 +31,7 @@ export const waiting = h => h.people.filter(p => p.status === 'approved' && !ope
 
 /* ---------- pieces ---------- */
 const TABS = [['overview', 'Overview', 'home'], ['people', 'People', 'users'], ['photos', 'Photos', 'photo'], ['reports', 'Reports', 'flag'], ['traffic', 'Traffic', 'chart']];
-const answersOf = p => STEPS.filter(s => (s.o || s.text) && p.answers?.[s.k]?.length).map(s => { const v = p.answers[s.k]; return `<dt>${esc(s.q)}</dt><dd>${esc(Array.isArray(v) ? v.join(', ') : s.o && !Array.isArray(s.o) ? s.o[v] : v)}</dd>`; }).join('');
+const answersOf = p => FIELDS.filter(s => (s.o || s.text) && p.answers?.[s.k]?.length).map(s => `<dt>${esc(s.q)}</dt><dd>${esc([p.answers[s.k]].flat().map(v => label(s.k, v)).join(', '))}</dd>`).join('');
 const face = p => p.status === 'waitlist' ? `<span class="face none" aria-hidden="true">${esc(p.name[0])}</span>` : `<img class="face" data-path="${esc(p.id)}/photo.jpg" alt="" width="44" height="44">`;
 const partner = (h, p) => { const m = open(h, p); return m && h.people.find(q => q.id === (m.a === p.id ? m.b : m.a)); };
 const bars = rows => { const max = Math.max(1, ...rows.map(r => r[1])); return `<ol class="bars">${rows.map(([l, n, t]) => `<li><span>${esc(l)}</span><i style="--w:${n / max * 100}%"></i><b>${n}</b>${t ? `<small>${esc(t)}</small>` : ''}</li>`).join('')}</ol>`; };
@@ -51,7 +51,7 @@ const V = {
     const q = (A.q || '').toLowerCase(), f = A.f || 'all', list = h.people.filter(p => (f === 'all' || p.status === f) && (!q || `${p.name} ${p.email} ${p.zone}`.toLowerCase().includes(q))), sel = h.people.find(p => p.id === A.sel);
     const count = k => k === 'all' ? h.people.length : h.people.filter(p => p.status === k).length;
     return `<div class="tools"><input type="search" id="find" aria-label="Search people" placeholder="Name, email or area" value="${esc(A.q)}"><div class="pills" role="group" aria-label="Show">${[['all', 'All'], ['review', 'To check'], ['approved', 'Approved'], ['waitlist', 'Unfinished'], ['banned', 'Banned']].map(([k, t]) => `<button data-act="filter" data-v="${k}" aria-pressed="${f === k}">${t} ${count(k)}</button>`).join('')}</div></div>
-<div class="two ${sel ? 'has' : ''}"><div class="tablebox"><table><thead><tr><th>Person</th><th>Area</th><th>Status</th><th>Now talking to</th><th>Came from</th><th>Last seen</th><th>Joined</th></tr></thead><tbody>${list.map(p => { const w = partner(h, p); return `<tr class="${p.id === A.sel ? 'on' : ''}"><td><button data-act="person" data-id="${esc(p.id)}">${face(p)}<span><b>${esc(p.name)}, ${p.age}</b><small>${esc(GENDERS[p.gender])}</small></span></button></td><td>${esc(p.zone)}</td><td><span class="tag ${p.status}">${STATUS[p.status]}</span></td><td>${w ? esc(w.name) : '<span class="dim">No one</span>'}</td><td>${esc(from(p))}</td><td>${ago(p.seen)}</td><td>${date(p.joined)}</td></tr>`; }).join('')}</tbody></table>${list.length ? '' : `<p class="empty">${h.people.length ? 'Nobody matches that.' : 'No one has joined yet. Share your link from Traffic.'}</p>`}</div>${sel ? V.person(h, sel) : ''}</div>`;
+<div class="two ${sel ? 'has' : ''}"><div class="tablebox"><table><thead><tr><th>Person</th><th>Area</th><th>Status</th><th>Now talking to</th><th>Came from</th><th>Last seen</th><th>Joined</th></tr></thead><tbody>${list.map(p => { const w = partner(h, p); return `<tr class="${p.id === A.sel ? 'on' : ''}"><td><button data-act="person" data-id="${esc(p.id)}">${face(p)}<span><b>${esc(p.name)}, ${p.age}</b><small>${esc(GENDERS[p.gender])}</small></span></button></td><td>${esc(p.zone)}</td><td><span class="tag ${p.status}">${STATUS[p.status]}</span></td><td>${w ? esc(w.name) : '<span class="dim">No one</span>'}</td><td>${esc(from(p))}</td><td>${ago(p.seen)}</td><td>${date(p.joined)}</td></tr>`; }).join('')}</tbody></table>${list.length ? '' : `<p class="empty pad">${h.people.length ? 'Nobody matches that.' : 'No one has joined yet. Share your link from Traffic.'}</p>`}</div>${sel ? V.person(h, sel) : ''}</div>`;
   },
   person(h, p) {
     const w = partner(h, p), past = h.pairs.filter(m => m.state === 'closed' && (m.a === p.id || m.b === p.id)).map(m => h.people.find(q => q.id === (m.a === p.id ? m.b : m.a))?.name || 'Deleted account');
@@ -66,7 +66,7 @@ ${p.status === 'approved' ? `<button class="link" data-act="ban" data-id="${esc(
     const l = h.people.filter(p => p.status === 'review');
     return l.length ? `<div class="checks">${l.map(p => `<article class="sheet"><h2>${esc(p.name)}, ${p.age}</h2><div class="pics"><figure><img data-path="${esc(p.id)}/photo.jpg" alt="Photo of ${esc(p.name)}" width="300" height="375"><figcaption>Profile photo</figcaption></figure><figure><img data-path="${esc(p.id)}/selfie.jpg" alt="Selfie of ${esc(p.name)}" width="300" height="375"><figcaption>Live selfie</figcaption></figure></div>
 <ul class="facts"><li>Same person in both?</li><li>${p.pose ? `Holding up <b>${plural(p.pose, 'finger')}</b>?` : 'Fingers held up?'}</li><li>Clearly an adult?</li></ul>${p.answers?.about ? `<p>“${esc(p.answers.about)}”</p>` : ''}<p class="small">${esc(GENDERS[p.gender])}, ${esc(p.zone)}. ${esc(p.email)}</p>
-<div class="row"><button class="btn" data-act="approve" data-id="${esc(p.id)}">Approve</button><button class="btn line" data-act="retry" data-id="${esc(p.id)}">Ask for new photos</button></div></article>`).join('')}</div>` : '<section class="sheet"><h2>No photos to check</h2><p>New profiles show up here once people finish their chat with Bolo.</p></section>';
+<div class="row"><button class="btn" data-act="approve" data-id="${esc(p.id)}">Approve</button><button class="btn line" data-act="retry" data-id="${esc(p.id)}">Ask for new photos</button></div></article>`).join('')}</div>` : '<section class="sheet"><h2>No photos to check</h2><p>New profiles show up here once people finish their profile.</p></section>';
   },
   reports: h => h.reports.length ? `<div class="checks">${h.reports.map(r => `<article class="sheet"><h2>${esc(r.reported_name)}: ${esc(r.reason)}</h2><p>Reported by ${esc(r.reporter_name)}, ${date(r.created_at)}</p>${r.details ? `<p>“${esc(r.details)}”</p>` : ''}<div class="log" tabindex="0" role="region" aria-label="Their chat">${r.chat.map(c => `<p><b>${esc(c.from)}:</b> ${esc(c.body)}</p>`).join('') || 'No messages.'}</div><div class="row">${r.reported ? `<button class="btn" data-act="ban" data-id="${esc(r.reported)}" data-rep="${r.id}">Ban ${esc(r.reported_name)}</button>` : ''}<button class="btn line" data-act="closereport" data-id="${r.id}">No action needed</button></div></article>`).join('')}</div>` : '<section class="sheet"><h2>No reports to read</h2><p>When someone reports a chat, a copy lands here.</p></section>',
   traffic(h, A) {
