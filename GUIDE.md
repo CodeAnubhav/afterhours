@@ -69,7 +69,7 @@ Do this on two real phones, with the link opened **inside Instagram**. Try Jio a
 
 **8 pm:** Amplify has no timer, so the first person to open the app after 8 pm runs the matching for everyone. It runs once a day.
 
-**Matching:** people must fit on intention, who they want to meet, age, area and language. Each pair then gets a score: personality 35, lifestyle 25, places 20, music 20. People who have waited longer move up. Nobody is matched with the same person twice.
+**Matching:** people must fit on intention, who they want to meet, age and language, and must never have met before. Each pair gets a score out of 100: the kind of person they want 25, topics 20, life right now 15, evenings and area 15, Sunday 10, places 5, music 5, style 5. The best pairs are made first, then pairs are rearranged so as many people as possible get someone. Anyone left out moves up the next night. People on a break, reported, already chatting, or away for 3 days are skipped.
 
 **Deleting an account** removes the profile, photos and chats. The sign-in name and email stay until you delete them under **Authentication** in Amplify.
 
